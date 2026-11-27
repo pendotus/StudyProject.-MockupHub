@@ -1,0 +1,27 @@
+# Ignore heavy PSD binaries (stored in Google Drive) and local secrets/DB
+*.psd
+*.PSD
+*.zip
+*.db
+*.db-*
+.jwt_secret
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+desktop.ini
+Thumbs.db
+.DS_Store
+backups/
+scripts/bin/
+scripts/*.log
+scripts/.running_pids.json
+tests/
+PUBLIC_URL.txt
+Волков А.И..pdf
+GEMINI.md
+.agents/

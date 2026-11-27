@@ -1,0 +1,81 @@
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap');
+
+:root {
+  --font-sans: 'Rubik', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --accent-orange: #FF4D00;
+  --accent-hover: #E04400;
+  --bg-base: #F9F9FB;
+  --surface-card: #FFFFFF;
+  --text-primary: #0F0F11;
+  --text-muted: #6E6E73;
+  --border-hairline: #E5E5E8;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.swiss-grid-pattern {
+  background-size: 36px 36px;
+  background-image: 
+    linear-gradient(to right, rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+}
+
+.accent-orange {
+  color: var(--accent-orange) !important;
+}
+
+.bg-accent-orange {
+  background-color: var(--accent-orange) !important;
+}
+
+.border-accent-orange {
+  border-color: var(--accent-orange) !important;
+}
+
+.pill-tab {
+  transition: all 0.15s ease-in-out;
+}
+
+.pill-tab.active {
+  background-color: #0F0F11;
+  color: #FFFFFF;
+  border-color: #0F0F11;
+}
+
+.pill-tab:not(.active):hover {
+  border-color: #0F0F11;
+  color: #0F0F11;
+}
+
+/* Toast notifications */
+#toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast {
+  animation: slideIn 0.2s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

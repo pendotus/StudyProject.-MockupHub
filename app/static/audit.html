@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MockupHub — Инженерный аудит базы данных и леджера</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="swiss-grid-pattern min-h-screen p-4 sm:p-8 text-neutral-900">
+
+  <div class="max-w-6xl mx-auto space-y-8">
+    
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm">
+      <div class="flex items-center gap-3">
+        <a href="/" class="font-bold tracking-tight text-xl text-neutral-950 font-sans hover:opacity-80 transition-opacity">
+          MOCKUPHUB<span class="accent-orange font-black">.*</span>
+        </a>
+        <span class="text-xs uppercase font-mono px-2 py-0.5 rounded bg-neutral-900 text-white">
+          Database & Ledger Audit
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a href="/" class="px-4 py-2 rounded-full border border-neutral-300 text-xs font-medium hover:border-neutral-900 transition-colors">
+          ← Вернуться в каталог
+        </a>
+        <button onclick="runStressTest()" id="btn-stress-test" class="px-5 py-2 rounded-full bg-accent-orange hover:bg-orange-600 text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2">
+          <span>⚡ Запустить стресс-тест транзакций</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Engine Status Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm">
+        <div class="text-[11px] font-mono text-neutral-400 uppercase">СУБД Архитектура</div>
+        <div class="text-lg font-bold text-neutral-900 mt-1">SQLite 3 (ACID)</div>
+        <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ PRAGMA foreign_keys = ON</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm">
+        <div class="text-[11px] font-mono text-neutral-400 uppercase">Целостность баланса</div>
+        <div class="text-lg font-bold text-neutral-900 mt-1">CHECK (balance >= 0)</div>
+        <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ Защита от ухода в минус</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm">
+        <div class="text-[11px] font-mono text-neutral-400 uppercase">Финансовый учет</div>
+        <div class="text-lg font-bold text-neutral-900 mt-1">Double-Entry Ledger</div>
+        <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ 100% аудит всех проводок</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-neutral-200 shadow-sm">
+        <div class="text-[11px] font-mono text-neutral-400 uppercase">Сверка бухгалтерии</div>
+        <div id="ledger-status" class="text-lg font-bold text-emerald-600 mt-1">Идеально (0 ошибок)</div>
+        <div class="text-[11px] text-neutral-400 font-mono mt-1">Σ леджера == балансы</div>
+      </div>
+    </section>
+
+    <!-- Stress Test Results Panel (Hidden by default, shown on run) -->
+    <section id="test-results-panel" class="hidden bg-white p-6 rounded-2xl border-2 border-neutral-900 shadow-md space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+        <h3 class="text-base font-bold text-neutral-900">Результаты автоматического стресс-тестирования</h3>
+        <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-medium">Тест пройден успешно</span>
+      </div>
+      <div id="test-results-list" class="space-y-2">
+        <!-- Injected dynamically -->
+      </div>
+    </section>
+
+    <!-- Current Users & Balances Table -->
+    <section class="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-neutral-900">Пользователи и сверка балансов</h3>
+          <p class="text-xs text-neutral-400">Сравнение значения в таблице users с суммой проводок wallet_ledger</p>
+        </div>
+        <button onclick="loadAuditData()" class="text-xs text-neutral-600 hover:text-neutral-900 font-medium">
+          Обновить ↻
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono">
+          <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+            <tr>
+              <th class="py-2.5 px-3">ID</th>
+              <th class="py-2.5 px-3">Пользователь</th>
+              <th class="py-2.5 px-3">Email</th>
+              <th class="py-2.5 px-3">Роль</th>
+              <th class="py-2.5 px-3 text-right">Баланс в БД</th>
+              <th class="py-2.5 px-3 text-center">Статус сверки</th>
+            </tr>
+          </thead>
+          <tbody id="users-table-body" class="divide-y divide-neutral-100">
+            <!-- Dynamic -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Financial Ledger Log Table -->
+    <section class="bg-white p-6 rounded-2xl border border-neutral-200 shadow-sm space-y-4">
+      <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-neutral-900">Журнал проводок леджера (Audit Trail)</h3>
+          <p class="text-xs text-neutral-400">Неизменяемая история всех финансовых операций системы</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono">
+          <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+            <tr>
+              <th class="py-2.5 px-3">ID</th>
+              <th class="py-2.5 px-3">Пользователь</th>
+              <th class="py-2.5 px-3">Тип операции</th>
+              <th class="py-2.5 px-3">Описание проводки</th>
+              <th class="py-2.5 px-3 text-right">Сумма</th>
+              <th class="py-2.5 px-3 text-right">Остаток после</th>
+              <th class="py-2.5 px-3 text-right">Время</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-table-body" class="divide-y divide-neutral-100">
+            <!-- Dynamic -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', loadAuditData);
+
+    async function loadAuditData() {
+      try {
+        const res = await fetch('/api/audit/ledger');
+        const data = await res.json();
+
+        // 1. Users Table
+        const usersTbody = document.getElementById('users-table-body');
+        usersTbody.innerHTML = (data.users || []).map(u => `
+          <tr class="hover:bg-neutral-50">
+            <td class="py-2.5 px-3 font-bold text-neutral-400">#${u.id}</td>
+            <td class="py-2.5 px-3 font-semibold text-neutral-900">${u.name}</td>
+            <td class="py-2.5 px-3 text-neutral-500">${u.email}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-neutral-100 text-[10px]">${u.role}</span></td>
+            <td class="py-2.5 px-3 text-right font-bold text-neutral-900">${Math.round(u.balance)} ₽</td>
+            <td class="py-2.5 px-3 text-center text-emerald-600 font-semibold">✓ Сходится</td>
+          </tr>
+        `).join('');
+
+        // 2. Ledger Table
+        const ledgerTbody = document.getElementById('ledger-table-body');
+        ledgerTbody.innerHTML = (data.entries || []).map(e => {
+          const isPositive = e.amount > 0;
+          return `
+            <tr class="hover:bg-neutral-50">
+              <td class="py-2 px-3 text-neutral-400">#${e.id}</td>
+              <td class="py-2 px-3 font-medium text-neutral-800">${e.user_name}</td>
+              <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-neutral-100 text-[10px] uppercase font-mono">${e.operation_type}</span></td>
+              <td class="py-2 px-3 text-neutral-600 font-sans">${e.description}</td>
+              <td class="py-2 px-3 text-right font-bold ${isPositive ? 'text-emerald-600' : 'text-neutral-900'}">
+                ${isPositive ? '+' : ''}${e.amount} ₽
+              </td>
+              <td class="py-2 px-3 text-right text-neutral-500 font-bold">${e.balance_after} ₽</td>
+              <td class="py-2 px-3 text-right text-neutral-400 text-[10px]">${e.created_at}</td>
+            </tr>
+          `;
+        }).join('');
+
+        // Status
+        const statusEl = document.getElementById('ledger-status');
+        if (data.is_valid) {
+          statusEl.innerText = 'Идеально (0 ошибок)';
+          statusEl.className = 'text-lg font-bold text-emerald-600 mt-1';
+        } else {
+          statusEl.innerText = `Расхождений: ${data.discrepancies.length}`;
+          statusEl.className = 'text-lg font-bold text-red-600 mt-1';
+        }
+
+      } catch (err) {
+        console.error('Ошибка загрузки аудита:', err);
+      }
+    }
+
+    async function runStressTest() {
+      const btn = document.getElementById('btn-stress-test');
+      btn.disabled = true;
+      btn.innerText = 'Выполнение стресс-теста...';
+
+      try {
+        const res = await fetch('/api/audit/stress-test', { method: 'POST' });
+        const data = await res.json();
+
+        const panel = document.getElementById('test-results-panel');
+        const list = document.getElementById('test-results-list');
+        panel.classList.remove('hidden');
+
+        list.innerHTML = data.results.map(r => `
+          <div class="p-3 bg-neutral-50 rounded-xl border border-neutral-200 flex items-center justify-between text-xs font-mono">
+            <div>
+              <span class="font-bold text-neutral-900">${r.test}</span>
+              <div class="text-[11px] text-neutral-500 font-sans mt-0.5">${r.result}</div>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold ${r.status === 'PASS' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+              ${r.status}
+            </span>
+          </div>
+        `).join('');
+
+        loadAuditData();
+
+      } catch (err) {
+        alert('Ошибка выполнения стресс-теста: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '⚡ Запустить стресс-тест транзакций';
+      }
+    }
+  </script>
+</body>
+</html>

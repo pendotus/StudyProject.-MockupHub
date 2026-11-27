@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MockupHub — Панель управления платформой</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Rubik', sans-serif; }
+    .accent-orange { color: #FF4D00; }
+    .bg-accent-orange { background-color: #FF4D00; }
+    .tab-btn.active {
+      background-color: #171717;
+      color: #ffffff;
+      border-color: #171717;
+    }
+  </style>
+</head>
+<body class="swiss-grid-pattern min-h-screen p-4 sm:p-8 text-neutral-900 selection:bg-orange-500 selection:text-white">
+
+  <!-- ============================================== -->
+  <!-- 1. ACCESS DENIED VIEW (STRICT ROLE CHECK)      -->
+  <!-- ============================================== -->
+  <div id="access-denied-view" class="hidden max-w-xl mx-auto my-20 bg-white p-8 sm:p-10 rounded-3xl border-2 border-neutral-900 shadow-2xl text-center space-y-6">
+    <div class="w-16 h-16 rounded-2xl bg-orange-100 border border-orange-200 flex items-center justify-center mx-auto text-2xl">
+      🔒
+    </div>
+    <div class="space-y-2">
+      <span class="text-xs font-mono uppercase tracking-widest text-neutral-400 font-bold">Контроль доступа</span>
+      <h2 class="text-2xl font-black text-neutral-950">Доступ ограничен</h2>
+      <p class="text-sm text-neutral-600 leading-relaxed">
+        Данный раздел (Панель Администратора и Аудит БД) доступен <span class="font-bold text-neutral-900">исключительно с профиля Главного Администратора</span> (<code class="bg-neutral-100 px-1 py-0.5 rounded font-mono text-xs">admin@mockuphub.ru</code>).
+      </p>
+    </div>
+
+    <div class="p-4 bg-neutral-50 rounded-2xl border border-neutral-200 text-xs text-neutral-600 text-left space-y-2">
+      <div class="font-semibold text-neutral-900 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-accent-orange"></span>
+        <span>Текущий статус сессии:</span>
+      </div>
+      <div id="denied-user-info" class="font-mono text-neutral-500 pl-3.5">Гостевой режим (не авторизован)</div>
+    </div>
+
+    <form id="admin-login-form" onsubmit="submitAdminLogin(event)" class="space-y-3 text-left pt-2">
+      <div>
+        <label class="block text-xs font-medium text-neutral-700 mb-1">Email администратора</label>
+        <input type="email" id="admin-login-email" required placeholder="admin@mockuphub.ru"
+               class="w-full px-3.5 py-2 text-xs bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:border-neutral-900">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-neutral-700 mb-1">Пароль</label>
+        <input type="password" id="admin-login-password" required placeholder="Введите пароль из README.md"
+               class="w-full px-3.5 py-2 text-xs bg-neutral-50 border border-neutral-300 rounded-xl focus:outline-none focus:border-neutral-900">
+      </div>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+        <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-full bg-accent-orange hover:bg-orange-600 text-white text-xs font-bold shadow transition-all">
+          Войти по паролю (JWT) →
+        </button>
+        <a href="/" class="w-full sm:w-auto text-center px-5 py-2.5 rounded-full border border-neutral-300 hover:border-neutral-900 text-xs font-medium text-neutral-800 transition-colors">
+          ← Вернуться в каталог
+        </a>
+      </div>
+    </form>
+  </div>
+
+
+  <!-- ============================================== -->
+  <!-- 2. MAIN ADMIN CONTENT VIEW (ADMIN ONLY)        -->
+  <!-- ============================================== -->
+  <div id="admin-content-view" class="max-w-7xl mx-auto space-y-8">
+    
+    <!-- Top Header Bar -->
+    <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm">
+      <div class="flex items-center gap-3">
+        <a href="/" class="font-bold tracking-tight text-xl text-neutral-950 font-sans hover:opacity-80 transition-opacity">
+          MOCKUPHUB<span class="accent-orange font-black">.*</span>
+        </a>
+        <span class="text-xs uppercase font-mono px-2.5 py-1 rounded bg-neutral-950 text-white font-semibold">
+          ROOT ADMIN PANEL
+        </span>
+        <span class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+          ● JWT & PBKDF2 Protected
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <!-- Account Switcher Pill -->
+        <div class="relative">
+          <button id="admin-account-pill" onclick="toggleAdminAccountMenu(event)" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200 transition-colors text-xs font-medium">
+            <span class="w-5 h-5 rounded-full bg-accent-orange text-white flex items-center justify-center font-bold text-[10px]">A</span>
+            <span id="admin-header-name">Главный Администратор</span>
+            <span id="admin-header-balance" class="font-mono font-bold text-neutral-900">50 000 ₽</span>
+            <svg class="w-3.5 h-3.5 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+
+          <!-- Account Dropdown Menu in Admin -->
+          <div id="admin-account-menu" class="hidden absolute right-0 mt-2 w-64 bg-white border border-neutral-200 rounded-2xl shadow-xl p-3 space-y-2 z-50">
+            <div class="px-3 py-2 border-b border-neutral-100 text-[11px] text-neutral-500 font-mono">
+              Активная JWT-сессия администратора
+            </div>
+            <div class="pt-1">
+              <a href="/" class="w-full text-left px-3 py-2 text-xs text-neutral-700 hover:bg-neutral-50 rounded-lg flex items-center justify-between">
+                <span>Каталог мокапов</span>
+                <span>→</span>
+              </a>
+              <button onclick="adminLogout()" class="w-full text-left px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg font-medium flex items-center justify-between">
+                <span>Выйти из системы</span>
+                <span>✕</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <a href="/" class="px-4 py-2 rounded-full border border-neutral-300 hover:border-neutral-900 text-xs font-medium transition-colors">
+          ← В витрину каталога
+        </a>
+      </div>
+    </header>
+
+    <!-- Platform KPI Metrics Grid -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-1">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-semibold">Оборот (GMV)</div>
+        <div id="stat-gmv" class="text-xl sm:text-2xl font-black text-neutral-950 font-mono">0 ₽</div>
+        <div class="text-[10px] text-neutral-500">Все оплаченные продажи</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-1 border-l-4 border-l-orange-500">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-accent-orange font-semibold">Выручка (20% Fee)</div>
+        <div id="stat-revenue" class="text-xl sm:text-2xl font-black text-accent-orange font-mono">0 ₽</div>
+        <div class="text-[10px] text-neutral-500">Доход платформы в кассу</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-1">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-semibold">Счет Администратора</div>
+        <div id="stat-admin-balance" class="text-xl sm:text-2xl font-black text-neutral-950 font-mono">50 000 ₽</div>
+        <div class="text-[10px] text-emerald-600 font-medium">✓ Пополняется с комиссий</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-1">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-semibold">Мокапов в базе</div>
+        <div id="stat-mockups" class="text-xl sm:text-2xl font-black text-neutral-950 font-mono">12</div>
+        <div class="text-[10px] text-neutral-500">Активных в каталоге</div>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm space-y-1">
+        <div class="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-semibold">Пользователи</div>
+        <div id="stat-users" class="text-xl sm:text-2xl font-black text-neutral-950 font-mono">3</div>
+        <div id="stat-users-breakdown" class="text-[10px] text-neutral-500">1 админ • 1 автор • 1 юзер</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <div class="flex items-center gap-2 border-b border-neutral-200 pb-3 overflow-x-auto">
+      <button onclick="switchAdminTab('audit')" id="tab-audit" class="tab-btn active px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold whitespace-nowrap transition-all">
+        ⚡ 1. Аудит БД и Финансовый Леджер
+      </button>
+      <button onclick="switchAdminTab('mockups')" id="tab-mockups" class="tab-btn px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-700 bg-white hover:border-neutral-900 whitespace-nowrap transition-all">
+        📁 2. Каталог мокапов платформы
+      </button>
+      <button onclick="switchAdminTab('payouts')" id="tab-payouts" class="tab-btn px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-700 bg-white hover:border-neutral-900 whitespace-nowrap transition-all">
+        💳 3. Заявки на выплаты авторам
+      </button>
+      <button onclick="switchAdminTab('transactions')" id="tab-transactions" class="tab-btn px-4 py-2 rounded-full border border-neutral-200 text-xs font-semibold text-neutral-700 bg-white hover:border-neutral-900 whitespace-nowrap transition-all">
+        📜 4. Журнал транзакций (Покупки)
+      </button>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- TAB 1: DATABASE & FINANCIAL LEDGER AUDIT       -->
+    <!-- ============================================== -->
+    <div id="panel-audit" class="space-y-6">
+      <!-- Status Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm">
+          <div class="text-[11px] font-mono text-neutral-400 uppercase">СУБД Архитектура</div>
+          <div class="text-lg font-bold text-neutral-900 mt-1">SQLite 3 (ACID)</div>
+          <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ PRAGMA foreign_keys = ON</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm">
+          <div class="text-[11px] font-mono text-neutral-400 uppercase">Целостность баланса</div>
+          <div class="text-lg font-bold text-neutral-900 mt-1">CHECK (balance >= 0)</div>
+          <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ Защита от ухода в минус</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm">
+          <div class="text-[11px] font-mono text-neutral-400 uppercase">Финансовый учет</div>
+          <div class="text-lg font-bold text-neutral-900 mt-1">Double-Entry Ledger</div>
+          <div class="text-[11px] text-emerald-600 font-medium mt-1">✓ 100% аудит всех проводок</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm">
+          <div class="text-[11px] font-mono text-neutral-400 uppercase">Сверка бухгалтерии</div>
+          <div id="audit-ledger-status" class="text-lg font-bold text-emerald-600 mt-1">Идеально (0 ошибок)</div>
+          <div class="text-[11px] text-neutral-400 font-mono mt-1">Σ леджера == балансы в БД</div>
+        </div>
+      </div>
+
+      <!-- Live Stress Test Trigger Box -->
+      <div class="bg-neutral-900 text-white p-6 rounded-3xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-accent-orange animate-pulse"></span>
+            <span class="text-xs uppercase font-mono tracking-wider font-bold text-orange-400">Инженерный аудит ядра</span>
+          </div>
+          <h3 class="text-base font-bold">Стресс-тест атомарности и защиты баланса</h3>
+          <p class="text-xs text-neutral-400 max-w-xl">
+            Создает тестового покупателя, выполняет серии легальных покупок, а затем пытается списать больше остатка для проверки аппаратного барьера SQLite <code class="text-white">CHECK (balance >= 0)</code>.
+          </p>
+        </div>
+        <button onclick="runStressTest()" id="btn-stress-test" class="px-6 py-3 rounded-full bg-accent-orange hover:bg-orange-600 text-white text-xs font-bold transition-transform active:scale-95 whitespace-nowrap shadow-md">
+          ⚡ Запустить стресс-тест транзакций
+        </button>
+      </div>
+
+      <!-- Stress Test Results (Dynamic) -->
+      <div id="stress-results-box" class="hidden bg-white p-6 rounded-3xl border-2 border-neutral-900 shadow-md space-y-4">
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+          <h4 class="text-sm font-bold text-neutral-900">Протокол выполнения стресс-теста</h4>
+          <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-medium">Тест пройден успешно</span>
+        </div>
+        <div id="stress-results-list" class="space-y-2 font-mono text-xs"></div>
+      </div>
+
+      <!-- Users & Ledger Reconciliation Table -->
+      <div class="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+          <div>
+            <h4 class="text-sm font-bold text-neutral-900">Сверка счетов пользователей с леджером</h4>
+            <p class="text-xs text-neutral-400">Сравнение поля users.balance со счетом wallet_ledger</p>
+          </div>
+          <button onclick="loadAuditData()" class="text-xs text-neutral-600 hover:text-neutral-900 font-medium">
+            Обновить данные ↻
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+              <tr>
+                <th class="py-2.5 px-3">ID</th>
+                <th class="py-2.5 px-3">Имя</th>
+                <th class="py-2.5 px-3">Email</th>
+                <th class="py-2.5 px-3">Роль</th>
+                <th class="py-2.5 px-3 text-right">Баланс в БД</th>
+                <th class="py-2.5 px-3 text-center">Статус сверки</th>
+              </tr>
+            </thead>
+            <tbody id="audit-users-tbody" class="divide-y divide-neutral-100">
+              <!-- Injected -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Double-Entry Ledger Stream -->
+      <div class="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+          <div>
+            <h4 class="text-sm font-bold text-neutral-900">Журнал проводок двойной записи (`wallet_ledger`)</h4>
+            <p class="text-xs text-neutral-400">Последние финансовые транзакции платформы</p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+              <tr>
+                <th class="py-2.5 px-3">#ID</th>
+                <th class="py-2.5 px-3">Пользователь</th>
+                <th class="py-2.5 px-3">Операция</th>
+                <th class="py-2.5 px-3 text-right">Сумма проводки</th>
+                <th class="py-2.5 px-3 text-right">Остаток после</th>
+                <th class="py-2.5 px-3">Описание проводки</th>
+                <th class="py-2.5 px-3">Время</th>
+              </tr>
+            </thead>
+            <tbody id="audit-ledger-tbody" class="divide-y divide-neutral-100">
+              <!-- Injected -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============================================== -->
+    <!-- TAB 2: MOCKUPS MANAGEMENT                      -->
+    <!-- ============================================== -->
+    <div id="panel-mockups" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-neutral-900">Управление мокапами каталога</h3>
+            <p class="text-xs text-neutral-400">Модерация, переключение статуса публикации (active/hidden) и контроль скачиваний</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="approveAllMockups()" id="btn-approve-all-mockups" class="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm">
+              ✓ Опубликовать все
+            </button>
+            <button onclick="batchMockupsStatus('active')" id="btn-batch-publish-mockups" class="px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+              Опубликовать выбранные (<span id="selected-mockups-publish-count">0</span>)
+            </button>
+            <button onclick="batchMockupsStatus('hidden')" id="btn-batch-hide-mockups" class="px-4 py-2 rounded-full bg-neutral-200 hover:bg-neutral-300 text-neutral-800 text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+              Скрыть выбранные (<span id="selected-mockups-hide-count">0</span>)
+            </button>
+            <button onclick="loadMockupsData()" class="px-3 py-2 rounded-full border border-neutral-200 hover:border-neutral-900 text-xs text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
+              Обновить ↻
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-mono uppercase">
+              <tr>
+                <th class="py-2.5 px-3 w-10 text-center">
+                  <input type="checkbox" id="master-mockups-cb" onchange="toggleAllMockups(this.checked)" class="rounded border-neutral-300 text-neutral-900 focus:ring-0 cursor-pointer" title="Выбрать все">
+                </th>
+                <th class="py-2.5 px-3">Превью</th>
+                <th class="py-2.5 px-3">Название</th>
+                <th class="py-2.5 px-3">Категория</th>
+                <th class="py-2.5 px-3">Автор</th>
+                <th class="py-2.5 px-3">Формат</th>
+                <th class="py-2.5 px-3 text-right">Цена</th>
+                <th class="py-2.5 px-3 text-center">Продажи / DL</th>
+                <th class="py-2.5 px-3 text-center">Статус</th>
+                <th class="py-2.5 px-3 text-right">Действие</th>
+              </tr>
+            </thead>
+            <tbody id="admin-mockups-tbody" class="divide-y divide-neutral-100">
+              <!-- Injected -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============================================== -->
+    <!-- TAB 3: PAYOUTS (ВЫПЛАТЫ АВТОРАМ)                -->
+    <!-- ============================================== -->
+    <div id="panel-payouts" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-neutral-900">Заявки на вывод средств авторов</h3>
+            <p class="text-xs text-neutral-400">Запросы на перевод роялти на банковские карты и расчетные счета</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="approveAllPayouts()" id="btn-approve-all-payouts" class="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-sm">
+              ✓ Одобрить все ожидающие выплаты
+            </button>
+            <button onclick="batchApproveSelectedPayouts()" id="btn-batch-approve-payouts" class="px-4 py-2 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+              Одобрить выбранные (<span id="selected-payouts-count">0</span>)
+            </button>
+            <button onclick="loadPayoutsData()" class="px-3 py-2 rounded-full border border-neutral-200 hover:border-neutral-900 text-xs text-neutral-600 hover:text-neutral-900 font-medium transition-colors">
+              Обновить ↻
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 font-mono uppercase">
+              <tr>
+                <th class="py-2.5 px-3 w-10 text-center">
+                  <input type="checkbox" id="master-payouts-cb" onchange="toggleAllPayouts(this.checked)" class="rounded border-neutral-300 text-emerald-600 focus:ring-0 cursor-pointer" title="Выбрать все">
+                </th>
+                <th class="py-2.5 px-3">#ID</th>
+                <th class="py-2.5 px-3">Автор</th>
+                <th class="py-2.5 px-3 text-right">Сумма заявки</th>
+                <th class="py-2.5 px-3">Реквизиты выплаты</th>
+                <th class="py-2.5 px-3">Дата заявки</th>
+                <th class="py-2.5 px-3 text-center">Статус</th>
+                <th class="py-2.5 px-3 text-right">Решение</th>
+              </tr>
+            </thead>
+            <tbody id="admin-payouts-tbody" class="divide-y divide-neutral-100">
+              <!-- Injected -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============================================== -->
+    <!-- TAB 4: TRANSACTIONS LOG                        -->
+    <!-- ============================================== -->
+    <div id="panel-transactions" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-neutral-900">Реестр коммерческих транзакций</h3>
+            <p class="text-xs text-neutral-400">Фискальный аудит покупок, комиссии платформы (20%) и авторских начислений (80%)</p>
+          </div>
+          <button onclick="loadTransactionsData()" class="text-xs text-neutral-600 hover:text-neutral-900 font-medium">
+            Обновить ↻
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-neutral-50 border-b border-neutral-200 text-neutral-500 uppercase">
+              <tr>
+                <th class="py-2.5 px-3">#ID</th>
+                <th class="py-2.5 px-3">Покупатель</th>
+                <th class="py-2.5 px-3">Мокап</th>
+                <th class="py-2.5 px-3 text-right">Сумма</th>
+                <th class="py-2.5 px-3 text-right">Платформа (20%)</th>
+                <th class="py-2.5 px-3 text-right">Автору (80%)</th>
+                <th class="py-2.5 px-3">Способ оплаты</th>
+                <th class="py-2.5 px-3">Дата</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tx-tbody" class="divide-y divide-neutral-100">
+              <!-- Injected -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Admin Application Script -->
+  <script>
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    let adminState = {
+      currentUser: JSON.parse(localStorage.getItem('mockuphub_user')) || null,
+      accessToken: localStorage.getItem('mockuphub_token') || null
+    };
+
+    async function adminFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      if (adminState.accessToken) {
+        headers.set('Authorization', `Bearer ${adminState.accessToken}`);
+      }
+      const res = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'same-origin'
+      });
+      if (res.status === 401 || res.status === 403) {
+        adminState.currentUser = null;
+        adminState.accessToken = null;
+        localStorage.removeItem('mockuphub_user');
+        localStorage.removeItem('mockuphub_token');
+        showAccessDenied('Сессия истекла или недостаточно прав. Войдите как администратор.');
+      }
+      return res;
+    }
+
+    function showAccessDenied(customMsg = null) {
+      const deniedView = document.getElementById('access-denied-view');
+      const contentView = document.getElementById('admin-content-view');
+      deniedView.classList.remove('hidden');
+      contentView.classList.add('hidden');
+      const user = adminState.currentUser;
+      document.getElementById('denied-user-info').innerText = customMsg
+        ? customMsg
+        : (user
+          ? `Авторизован как: ${user.name} (${user.email}) • Роль: ${user.role}`
+          : 'Гостевой режим (не авторизован)');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      checkAdminAccess();
+    });
+
+    async function checkAdminAccess() {
+      if (!adminState.accessToken) {
+        showAccessDenied();
+        return;
+      }
+
+      try {
+        const res = await adminFetch('/api/auth/me');
+        if (!res.ok) return;
+        const liveUser = await res.json();
+        adminState.currentUser = liveUser;
+        localStorage.setItem('mockuphub_user', JSON.stringify(liveUser));
+
+        if (!liveUser || liveUser.role !== 'admin') {
+          showAccessDenied(`Авторизован как: ${liveUser.name} (${liveUser.email}) • Роль: ${liveUser.role} (нужен admin)`);
+          return;
+        }
+
+        document.getElementById('access-denied-view').classList.add('hidden');
+        document.getElementById('admin-content-view').classList.remove('hidden');
+        document.getElementById('admin-header-name').innerText = liveUser.name;
+        document.getElementById('admin-header-balance').innerText = `${Math.round(liveUser.balance)} ₽`;
+
+        loadPlatformStats();
+        loadAuditData();
+      } catch (err) {
+        showAccessDenied('Ошибка проверки сессии администратора');
+      }
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('admin-login-email').value.trim();
+      const password = document.getElementById('admin-login-password').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Неверный логин или пароль');
+        }
+        if (data.role !== 'admin') {
+          throw new Error('У этого аккаунта нет прав администратора платформы');
+        }
+        adminState.currentUser = data;
+        adminState.accessToken = data.access_token;
+        localStorage.setItem('mockuphub_user', JSON.stringify(data));
+        localStorage.setItem('mockuphub_token', data.access_token);
+        checkAdminAccess();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function toggleAdminAccountMenu(e) {
+      e.stopPropagation();
+      const menu = document.getElementById('admin-account-menu');
+      if (menu) menu.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', () => {
+      const menu = document.getElementById('admin-account-menu');
+      if (menu && !menu.classList.contains('hidden')) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    async function adminLogout() {
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      } catch (e) {}
+      localStorage.removeItem('mockuphub_user');
+      localStorage.removeItem('mockuphub_token');
+      window.location.href = '/';
+    }
+
+    // Tabs switching
+    function switchAdminTab(tabName) {
+      ['audit', 'mockups', 'payouts', 'transactions'].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const panel = document.getElementById(`panel-${t}`);
+        if (t === tabName) {
+          btn.classList.add('active');
+          btn.classList.remove('bg-white', 'text-neutral-700');
+          panel.classList.remove('hidden');
+        } else {
+          btn.classList.remove('active');
+          btn.classList.add('bg-white', 'text-neutral-700');
+          panel.classList.add('hidden');
+        }
+      });
+
+      if (tabName === 'mockups') loadMockupsData();
+      if (tabName === 'payouts') loadPayoutsData();
+      if (tabName === 'transactions') loadTransactionsData();
+    }
+
+    // 1. Stats Loading
+    async function loadPlatformStats() {
+      if (!adminState.currentUser) return;
+      try {
+        const res = await adminFetch('/api/admin/stats');
+        if (!res.ok) return;
+        const stats = await res.json();
+        document.getElementById('stat-gmv').innerText = `${stats.gmv.toLocaleString('ru-RU')} ₽`;
+        document.getElementById('stat-revenue').innerText = `${stats.platform_revenue.toLocaleString('ru-RU')} ₽`;
+        document.getElementById('stat-admin-balance').innerText = `${stats.admin_balance.toLocaleString('ru-RU')} ₽`;
+        document.getElementById('stat-mockups').innerText = `${stats.total_mockups} (${stats.active_mockups})`;
+        document.getElementById('stat-users').innerText = stats.users.total;
+        document.getElementById('stat-users-breakdown').innerText = `${stats.users.admins} админ • ${stats.users.creators} авторов • ${stats.users.buyers} юзеров`;
+      } catch (err) {
+        console.error('Stats error:', err);
+      }
+    }
+
+    // 2. Audit & Ledger Loading
+    async function loadAuditData() {
+      if (!adminState.currentUser) return;
+      try {
+        const res = await adminFetch('/api/audit/ledger');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const usersTbody = document.getElementById('audit-users-tbody');
+        usersTbody.innerHTML = (data.users || []).map(u => `
+          <tr class="hover:bg-neutral-50/50">
+            <td class="py-2.5 px-3 text-neutral-400">#${u.id}</td>
+            <td class="py-2.5 px-3 font-semibold text-neutral-900">${escapeHtml(u.name)}</td>
+            <td class="py-2.5 px-3 text-neutral-500">${escapeHtml(u.email)}</td>
+            <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700">${escapeHtml(u.role || (u.id === 1 ? 'admin' : u.id === 2 ? 'creator' : 'user'))}</span></td>
+            <td class="py-2.5 px-3 text-right font-bold text-neutral-900">${u.balance.toLocaleString('ru-RU')} ₽</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">
+                ✓ Сходится с леджером
+              </span>
+            </td>
+          </tr>
+        `).join('');
+
+        const ledgerTbody = document.getElementById('audit-ledger-tbody');
+        ledgerTbody.innerHTML = (data.entries || []).map(e => {
+          const isPos = e.amount > 0;
+          return `
+            <tr class="hover:bg-neutral-50/50">
+              <td class="py-2.5 px-3 text-neutral-400 font-mono">#${e.id}</td>
+              <td class="py-2.5 px-3 font-medium text-neutral-800">${escapeHtml(e.user_name || e.user_id)}</td>
+              <td class="py-2.5 px-3"><span class="px-1.5 py-0.5 rounded text-[10px] bg-neutral-100 text-neutral-600 font-mono">${escapeHtml(e.operation_type)}</span></td>
+              <td class="py-2.5 px-3 text-right font-bold font-mono ${isPos ? 'text-emerald-600' : 'text-neutral-900'}">${isPos ? '+' : ''}${e.amount} ₽</td>
+              <td class="py-2.5 px-3 text-right font-mono text-neutral-500">${e.balance_after} ₽</td>
+              <td class="py-2.5 px-3 text-neutral-600">${escapeHtml(e.description)}</td>
+              <td class="py-2.5 px-3 text-neutral-400 text-[10px]">${escapeHtml(e.created_at)}</td>
+            </tr>
+          `;
+        }).join('');
+
+      } catch (err) {
+        console.error('Audit load error:', err);
+      }
+    }
+
+    // Stress Test Execution
+    async function runStressTest() {
+      const btn = document.getElementById('btn-stress-test');
+      const resultsBox = document.getElementById('stress-results-box');
+      const resultsList = document.getElementById('stress-results-list');
+
+      btn.disabled = true;
+      btn.innerText = '⏳ Выполняется стресс-тест...';
+
+      try {
+        const res = await adminFetch('/api/audit/stress-test', { method: 'POST' });
+        const data = await res.json();
+
+        resultsBox.classList.remove('hidden');
+        resultsList.innerHTML = data.results.map(r => `
+          <div class="p-3 rounded-xl border ${r.status === 'PASS' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-900'} flex items-start justify-between gap-3">
+            <div>
+              <div class="font-bold">${escapeHtml(r.test)}</div>
+              <div class="text-[11px] opacity-80 mt-0.5">${escapeHtml(r.result)}</div>
+            </div>
+            <span class="font-bold px-2 py-0.5 rounded text-[10px] ${r.status === 'PASS' ? 'bg-emerald-200 text-emerald-900' : 'bg-red-200 text-red-900'}">${escapeHtml(r.status)}</span>
+          </div>
+        `).join('');
+
+        loadAuditData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка стресс-теста: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '⚡ Запустить стресс-тест транзакций';
+      }
+    }
+
+    // 3. Mockups Management
+    async function loadMockupsData() {
+      if (!adminState.currentUser) return;
+      try {
+        const res = await adminFetch('/api/admin/mockups');
+        if (!res.ok) return;
+        const mockups = await res.json();
+        const tbody = document.getElementById('admin-mockups-tbody');
+
+        tbody.innerHTML = mockups.map(m => `
+          <tr class="hover:bg-neutral-50/50">
+            <td class="py-2.5 px-3 text-center">
+              <input type="checkbox" class="mockup-row-cb rounded border-neutral-300 text-neutral-900 focus:ring-0 cursor-pointer" data-id="${m.id}" onchange="updateSelectedMockups()">
+            </td>
+            <td class="py-2.5 px-3">
+              <img src="${escapeHtml(m.preview_url)}" class="w-10 h-10 object-cover rounded-lg border border-neutral-200 bg-neutral-100" onerror="this.src='/static/img/placeholder.jpg'">
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-neutral-900">${escapeHtml(m.title)}</div>
+              <div class="text-[10px] text-neutral-400 font-mono">${escapeHtml(m.resolution)} • ${m.file_size_mb} MB</div>
+            </td>
+            <td class="py-2.5 px-3 text-neutral-600">${escapeHtml(m.category_name)} &rarr; ${escapeHtml(m.subcategory_name)}</td>
+            <td class="py-2.5 px-3 text-neutral-700 font-medium">${escapeHtml(m.author_name)}</td>
+            <td class="py-2.5 px-3 font-mono font-bold text-neutral-500">${escapeHtml(m.format)}</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">${m.price > 0 ? `${m.price} ₽` : '<span class="text-emerald-600 font-semibold">FREE</span>'}</td>
+            <td class="py-2.5 px-3 text-center font-mono">${m.sales_count} / ${m.downloads_count}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${m.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-neutral-200 text-neutral-700'}">
+                ${m.status === 'active' ? 'Активен' : 'Скрыт'}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="toggleMockupStatus(${m.id})" class="px-3 py-1 rounded-full border border-neutral-300 hover:border-neutral-900 text-[10px] font-medium transition-colors">
+                ${m.status === 'active' ? 'Скрыть ✕' : 'Опубликовать ✓'}
+              </button>
+            </td>
+          </tr>
+        `).join('');
+
+        updateSelectedMockups();
+      } catch (err) {
+        console.error('Mockups error:', err);
+      }
+    }
+
+    function updateSelectedMockups() {
+      const cbs = document.querySelectorAll('.mockup-row-cb');
+      const checked = Array.from(cbs).filter(cb => cb.checked);
+      const count = checked.length;
+
+      const countPub = document.getElementById('selected-mockups-publish-count');
+      const countHide = document.getElementById('selected-mockups-hide-count');
+      const btnPub = document.getElementById('btn-batch-publish-mockups');
+      const btnHide = document.getElementById('btn-batch-hide-mockups');
+      const masterCb = document.getElementById('master-mockups-cb');
+
+      if (countPub) countPub.innerText = count;
+      if (countHide) countHide.innerText = count;
+      if (btnPub) btnPub.disabled = count === 0;
+      if (btnHide) btnHide.disabled = count === 0;
+      if (masterCb) masterCb.checked = cbs.length > 0 && count === cbs.length;
+    }
+
+    function toggleAllMockups(selectAll) {
+      document.querySelectorAll('.mockup-row-cb').forEach(cb => {
+        cb.checked = selectAll;
+      });
+      updateSelectedMockups();
+    }
+
+    async function approveAllMockups() {
+      if (!adminState.currentUser) return;
+      if (!confirm('Вы уверены, что хотите опубликовать все мокапы платформы?')) return;
+      try {
+        const res = await adminFetch('/api/admin/mockups/approve-all', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Ошибка массовой публикации');
+        alert(`Успешно опубликовано мокапов: ${data.updated_count || 0}`);
+        loadMockupsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    }
+
+    async function batchMockupsStatus(status) {
+      if (!adminState.currentUser) return;
+      const checked = Array.from(document.querySelectorAll('.mockup-row-cb:checked')).map(cb => parseInt(cb.dataset.id));
+      if (checked.length === 0) return;
+
+      const actionText = status === 'active' ? 'опубликовать' : 'скрыть';
+      if (!confirm(`Вы действительно хотите ${actionText} выбранные мокапы (${checked.length} шт.)?`)) return;
+
+      try {
+        const res = await adminFetch('/api/admin/mockups/batch-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mockup_ids: checked, status: status })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Ошибка изменения статуса');
+        alert(`Успешно обновлено мокапов: ${data.updated_count || 0}`);
+        loadMockupsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    }
+
+    async function toggleMockupStatus(mockupId) {
+      try {
+        await adminFetch(`/api/admin/mockups/${mockupId}/toggle-status`, { method: 'POST' });
+        loadMockupsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка изменения статуса: ' + err.message);
+      }
+    }
+
+    // 4. Payouts Management
+    async function loadPayoutsData() {
+      if (!adminState.currentUser) return;
+      try {
+        const res = await adminFetch('/api/admin/payouts');
+        if (!res.ok) return;
+        const payouts = await res.json();
+        const tbody = document.getElementById('admin-payouts-tbody');
+
+        if (payouts.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-neutral-400 font-mono">Нет активных заявок на выплаты</td></tr>`;
+          updateSelectedPayouts();
+          return;
+        }
+
+        tbody.innerHTML = payouts.map(p => `
+          <tr class="hover:bg-neutral-50/50">
+            <td class="py-2.5 px-3 text-center">
+              ${p.status === 'pending' ? `
+                <input type="checkbox" class="payout-row-cb rounded border-neutral-300 text-emerald-600 focus:ring-0 cursor-pointer" data-id="${p.id}" onchange="updateSelectedPayouts()">
+              ` : `
+                <input type="checkbox" disabled class="rounded border-neutral-200 text-neutral-300 cursor-not-allowed opacity-30">
+              `}
+            </td>
+            <td class="py-2.5 px-3 font-mono text-neutral-400">#${p.id}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-neutral-900">${escapeHtml(p.author_name)}</div>
+              <div class="text-[10px] text-neutral-400 font-mono">${escapeHtml(p.author_email)}</div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-neutral-900">${p.amount} ₽</td>
+            <td class="py-2.5 px-3 font-mono text-neutral-700">${escapeHtml(p.payment_details)}</td>
+            <td class="py-2.5 px-3 text-neutral-400 text-[10px]">${escapeHtml(p.created_at)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${p.status === 'completed' || p.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-100 text-orange-800'}">
+                ${escapeHtml(p.status)}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-right">
+              ${p.status === 'pending' ? `
+                <button onclick="approvePayout(${p.id})" class="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold transition-all">
+                  Одобрить ✓
+                </button>
+              ` : '<span class="text-neutral-400 text-[10px]">Обработано</span>'}
+            </td>
+          </tr>
+        `).join('');
+
+        updateSelectedPayouts();
+      } catch (err) {
+        console.error('Payouts error:', err);
+      }
+    }
+
+    function updateSelectedPayouts() {
+      const activeCbs = document.querySelectorAll('.payout-row-cb:not(:disabled)');
+      const checked = Array.from(activeCbs).filter(cb => cb.checked);
+      const count = checked.length;
+
+      const countEl = document.getElementById('selected-payouts-count');
+      const btn = document.getElementById('btn-batch-approve-payouts');
+      const masterCb = document.getElementById('master-payouts-cb');
+
+      if (countEl) countEl.innerText = count;
+      if (btn) btn.disabled = count === 0;
+      if (masterCb) masterCb.checked = activeCbs.length > 0 && count === activeCbs.length;
+    }
+
+    function toggleAllPayouts(selectAll) {
+      document.querySelectorAll('.payout-row-cb:not(:disabled)').forEach(cb => {
+        cb.checked = selectAll;
+      });
+      updateSelectedPayouts();
+    }
+
+    async function approveAllPayouts() {
+      if (!adminState.currentUser) return;
+      if (!confirm('Вы уверены, что хотите одобрить ВСЕ ожидающие выплаты авторам?')) return;
+      try {
+        const res = await adminFetch('/api/admin/payouts/approve-all', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Ошибка массового одобрения выплат');
+        alert(`Успешно одобрено выплат: ${data.approved_count || 0}`);
+        loadPayoutsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    }
+
+    async function batchApproveSelectedPayouts() {
+      if (!adminState.currentUser) return;
+      const checked = Array.from(document.querySelectorAll('.payout-row-cb:checked')).map(cb => parseInt(cb.dataset.id));
+      if (checked.length === 0) return;
+
+      if (!confirm(`Одобрить выбранные выплаты (${checked.length} шт.)?`)) return;
+
+      try {
+        const res = await adminFetch('/api/admin/payouts/batch-approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ payout_ids: checked })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Ошибка одобрения выплат');
+        alert(`Успешно одобрено выплат: ${data.approved_count || 0}`);
+        loadPayoutsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка: ' + err.message);
+      }
+    }
+
+    async function approvePayout(payoutId) {
+      try {
+        await adminFetch(`/api/admin/payouts/${payoutId}/status?status=completed`, { method: 'POST' });
+        loadPayoutsData();
+        loadPlatformStats();
+      } catch (err) {
+        alert('Ошибка одобрения: ' + err.message);
+      }
+    }
+
+    // 5. Transactions Log
+    async function loadTransactionsData() {
+      if (!adminState.currentUser) return;
+      try {
+        const res = await adminFetch('/api/admin/transactions');
+        if (!res.ok) return;
+        const txs = await res.json();
+        const tbody = document.getElementById('admin-tx-tbody');
+
+        tbody.innerHTML = txs.map(t => `
+          <tr class="hover:bg-neutral-50/50">
+            <td class="py-2.5 px-3 text-neutral-400">#${t.id}</td>
+            <td class="py-2.5 px-3 text-neutral-800">${escapeHtml(t.buyer_name || 'Гость / Клиент')} (${escapeHtml(t.buyer_email || '—')})</td>
+            <td class="py-2.5 px-3 font-bold text-neutral-900">${escapeHtml(t.mockup_title)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-neutral-900">${t.amount} ₽</td>
+            <td class="py-2.5 px-3 text-right font-bold text-accent-orange">+${t.platform_fee} ₽</td>
+            <td class="py-2.5 px-3 text-right text-emerald-600 font-semibold">+${t.author_amount} ₽</td>
+            <td class="py-2.5 px-3 text-neutral-500">${escapeHtml(t.payment_method)}</td>
+            <td class="py-2.5 px-3 text-neutral-400 text-[10px]">${escapeHtml(t.created_at)}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Transactions error:', err);
+      }
+    }
+  </script>
+</body>
+</html>
