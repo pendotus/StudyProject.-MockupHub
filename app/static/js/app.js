@@ -2270,13 +2270,13 @@ function renderLiveMockupCanvas() {
     ctx.fillRect(rect.x + 8, rect.y + 8, rect.w - 16, rect.h - 16);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = old px Rubik, sans-serif;
+    ctx.font = `bold ${Math.round(w * 0.022)}px Rubik, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('⚡ Зона Live Примерки (Smart-Screen)', rect.x + rect.w / 2, rect.y + rect.h / 2 - Math.round(h * 0.025));
 
     ctx.fillStyle = '#D4D4D4';
-    ctx.font = ${Math.round(w * 0.017)}px Rubik, sans-serif;
+    ctx.font = `${Math.round(w * 0.017)}px Rubik, sans-serif`;
     ctx.fillText('Перетащите сюда свой дизайн или выберите готовый арт ниже', rect.x + rect.w / 2, rect.y + rect.h / 2 + Math.round(h * 0.025));
     ctx.restore();
   }
